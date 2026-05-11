@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>취향 누적 AI · Demo</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAF7;
+    --surface: #FFFFFF;
+    --surface-2: #F4F3EE;
+    --border: #E8E6DE;
+    --text: #1A1A1A;
+    --text-sub: #6B6B6B;
+    --text-mute: #9A988F;
+    --accent: #2B2B2B;
+    --like: #2F7A4E;
+    --like-bg: #E7F2EC;
+    --dislike: #B23A3A;
+    --dislike-bg: #F7E7E5;
+    --highlight-like: rgba(47, 122, 78, 0.18);
+    --highlight-dislike: rgba(178, 58, 58, 0.16);
+    --shadow: 0 8px 32px rgba(0,0,0,0.08);
+    --demo: #A87F2C;
+    --demo-bg: #FBF3DD;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg); color: var(--text);
+    font-size: 14px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    height: 100vh;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* === Chat side === */
+  .chat-pane {
+    display: flex; flex-direction: column;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+    min-width: 0;
+  }
+  .chat-header {
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface);
+  }
+  .chat-header h1 {
+    margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .chat-header .sub {
+    font-size: 12px; color: var(--text-mute);
+  }
+  .chat-header .right { display: flex; align-items: center; gap: 8px; }
+  .demo-badge {
+    font-size: 10px; padding: 3px 9px; border-radius: 999px;
+    background: var(--demo-bg); color: var(--demo);
+    font-weight: 600; letter-spacing: 0.05em;
+  }
+  .header-btn {
+    background: none; border: 1px solid var(--border); padding: 6px 12px;
+    border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12px;
+    color: var(--text-sub);
+  }
+  .header-btn:hover { background: var(--surface-2); }
+  .header-btn.danger:hover { color: var(--dislike); border-color: var(--dislike); }
+
+  .chat-scroll {
+    flex: 1; overflow-y: auto; padding: 32px 28px 24px;
+  }
+  .msg { margin-bottom: 28px; max-width: 720px; }
+  .msg.user { margin-left: auto; }
+  .msg.user .bubble {
+    background: var(--accent); color: #fff;
+    padding: 12px 16px; border-radius: 14px 14px 4px 14px;
+    display: inline-block;
+    font-size: 14px;
+  }
+  .msg.ai .bubble {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px 22px;
+    border-radius: 14px 14px 14px 4px;
+  }
+  .msg.ai .meta {
+    font-size: 11px; color: var(--text-mute); letter-spacing: 0.02em;
+    margin-bottom: 12px; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .msg.ai .meta .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--like); }
+  .copy-item {
+    padding: 14px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .copy-item:last-child { border-bottom: none; }
+  .copy-item .label {
+    font-size: 11px; color: var(--text-mute);
+    font-weight: 600; letter-spacing: 0.04em;
+    margin-bottom: 6px; text-transform: uppercase;
+  }
+  .copy-item .body {
+    font-size: 15px; line-height: 1.7;
+    user-select: text;
+  }
+  .copy-item .body .selectable { cursor: text; }
+
+  .hl-like {
+    background: var(--highlight-like);
+    border-bottom: 1.5px solid var(--like);
+    padding: 1px 2px; border-radius: 2px;
+  }
+  .hl-dislike {
+    background: var(--highlight-dislike);
+    border-bottom: 1.5px dashed var(--dislike);
+    padding: 1px 2px; border-radius: 2px;
+    text-decoration: line-through;
+    text-decoration-color: rgba(178,58,58,0.4);
+  }
+
+  .loading-msg {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 18px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 14px 14px 14px 4px;
+    color: var(--text-sub); font-size: 13px;
+  }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .composer {
+    padding: 16px 28px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .composer-inner {
+    display: flex; gap: 10px; max-width: 720px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px;
+    align-items: flex-end;
+  }
+  .composer textarea {
+    flex: 1; resize: none; border: none; outline: none;
+    background: transparent; font-family: inherit; font-size: 14px;
+    line-height: 1.5; min-height: 22px; max-height: 120px;
+    color: var(--text);
+  }
+  .composer button {
+    background: var(--accent); color: #fff;
+    border: none; padding: 8px 14px; border-radius: 10px;
+    cursor: pointer; font-family: inherit; font-size: 13px;
+    font-weight: 500;
+  }
+  .composer button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .composer .hint {
+    font-size: 11px; color: var(--text-mute);
+    margin-top: 8px; max-width: 720px;
+  }
+  .quick-actions {
+    display: flex; gap: 6px; max-width: 720px; margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .quick-actions button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; cursor: pointer; color: var(--text-sub);
+    font-family: inherit;
+  }
+  .quick-actions button:hover { background: var(--surface-2); }
+
+  /* === Preference panel === */
+  .pref-pane {
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .pref-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pref-header h2 {
+    margin: 0 0 4px; font-size: 14px; font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .pref-header p {
+    margin: 0; font-size: 12px; color: var(--text-mute);
+  }
+  .pref-tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+  }
+  .pref-tab {
+    flex: 1; padding: 12px; text-align: center;
+    font-size: 12px; cursor: pointer; color: var(--text-mute);
+    border-bottom: 2px solid transparent;
+    font-weight: 500;
+  }
+  .pref-tab.active {
+    color: var(--text); border-bottom-color: var(--accent);
+  }
+  .pref-tab .count {
+    display: inline-block; margin-left: 4px;
+    background: var(--surface-2); padding: 1px 7px;
+    border-radius: 10px; font-size: 10px;
+  }
+  .pref-list {
+    flex: 1; overflow-y: auto; padding: 16px 18px;
+  }
+  .pref-empty {
+    text-align: center; padding: 40px 16px;
+    color: var(--text-mute); font-size: 12px;
+  }
+  .pref-empty .emoji { font-size: 28px; margin-bottom: 12px; opacity: 0.5; }
+  .pref-card {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    background: var(--surface);
+    position: relative;
+  }
+  .pref-card.like { border-left: 3px solid var(--like); }
+  .pref-card.dislike { border-left: 3px solid var(--dislike); }
+  .pref-card .snippet {
+    font-size: 13px; line-height: 1.5; color: var(--text);
+    margin-bottom: 6px;
+  }
+  .pref-card .feedback {
+    font-size: 11px; color: var(--text-sub);
+    background: var(--surface-2); padding: 6px 8px; border-radius: 6px;
+    margin-top: 6px;
+  }
+  .pref-card .stars-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--text-mute);
+  }
+  .pref-card .stars { letter-spacing: 1px; }
+  .pref-card .stars.like { color: var(--like); }
+  .pref-card .stars.dislike { color: var(--dislike); }
+  .pref-card .remove {
+    position: absolute; top: 8px; right: 8px;
+    background: none; border: none; cursor: pointer;
+    color: var(--text-mute); font-size: 11px;
+    padding: 2px 6px;
+  }
+  .pref-card .remove:hover { color: var(--dislike); }
+  .pref-card .ctx {
+    font-size: 10px; color: var(--text-mute);
+    margin-top: 4px;
+  }
+
+  .pref-summary {
+    border-top: 1px solid var(--border);
+    padding: 14px 18px;
+    background: var(--surface-2);
+  }
+  .pref-summary h3 {
+    margin: 0 0 8px; font-size: 11px; font-weight: 600;
+    color: var(--text-mute); text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .pref-summary .tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 9px; border-radius: 999px; font-size: 11px;
+    margin-right: 5px; margin-bottom: 5px;
+  }
+  .pref-summary .tag.up { background: var(--like-bg); color: var(--like); }
+  .pref-summary .tag.down { background: var(--dislike-bg); color: var(--dislike); }
+  .pref-summary .empty { color: var(--text-mute); font-size: 11px; }
+
+  /* === Floating feedback popup === */
+  .fb-pop {
+    position: absolute; z-index: 100;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    width: 280px;
+    transform: translate(-50%, 8px);
+    animation: pop-in 0.18s ease-out;
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translate(-50%, 4px) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, 8px) scale(1); }
+  }
+  .fb-pop::before {
+    content: '';
+    position: absolute; top: -5px; left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 10px; height: 10px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+  }
+  .fb-pop .quoted {
+    font-size: 12px; color: var(--text-sub);
+    background: var(--surface-2); padding: 6px 8px; border-radius: 6px;
+    margin-bottom: 10px;
+    max-height: 50px; overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .fb-pop .label {
+    font-size: 11px; color: var(--text-mute);
+    margin-bottom: 6px; font-weight: 500;
+  }
+  .fb-pop .stars-input {
+    display: flex; gap: 4px; margin-bottom: 12px;
+    user-select: none;
+  }
+  .fb-pop .star {
+    cursor: pointer; font-size: 22px; line-height: 1;
+    color: var(--border); transition: color 0.1s, transform 0.1s;
+  }
+  .fb-pop .star:hover { transform: scale(1.15); }
+  .fb-pop .star.active.like { color: var(--like); }
+  .fb-pop .star.active.dislike { color: var(--dislike); }
+  .fb-pop .star.active.neutral { color: #C9A227; }
+  .fb-pop textarea {
+    width: 100%; min-height: 50px; resize: none;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-family: inherit; font-size: 12px;
+    outline: none; background: var(--bg);
+  }
+  .fb-pop textarea:focus { border-color: var(--accent); }
+  .fb-pop .actions {
+    display: flex; gap: 8px; margin-top: 10px;
+    justify-content: flex-end;
+  }
+  .fb-pop button {
+    border: none; padding: 6px 12px; border-radius: 6px;
+    cursor: pointer; font-family: inherit; font-size: 12px;
+    font-weight: 500;
+  }
+  .fb-pop button.save { background: var(--accent); color: #fff; }
+  .fb-pop button.cancel { background: transparent; color: var(--text-mute); }
+  .fb-pop button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .applied-banner {
+    background: var(--like-bg);
+    border: 1px solid rgba(47, 122, 78, 0.2);
+    color: var(--like);
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    margin-bottom: 14px;
+    display: flex; align-items: flex-start; gap: 8px;
+  }
+  .applied-banner .icon { font-size: 14px; }
+  .applied-banner .content { flex: 1; }
+  .applied-banner strong { font-weight: 600; }
+  .applied-banner .applied-list {
+    margin-top: 4px; font-size: 11px; color: var(--text-sub);
+  }
+
+  /* Intro overlay */
+  .intro-overlay {
+    position: fixed; inset: 0; background: rgba(26,26,26,0.55);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 300; backdrop-filter: blur(6px);
+    animation: fade-in 0.25s ease-out;
+  }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .intro-card {
+    background: var(--surface); border-radius: 16px;
+    padding: 32px 36px; width: 520px; max-width: 92%;
+    box-shadow: var(--shadow);
+  }
+  .intro-card .badge {
+    display: inline-block; font-size: 10px; padding: 3px 9px;
+    border-radius: 999px; background: var(--demo-bg); color: var(--demo);
+    font-weight: 600; letter-spacing: 0.05em; margin-bottom: 12px;
+  }
+  .intro-card h2 {
+    margin: 0 0 12px; font-size: 20px; font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .intro-card p {
+    margin: 0 0 10px; font-size: 13px; line-height: 1.65;
+    color: var(--text-sub);
+  }
+  .intro-card .steps {
+    background: var(--surface-2); border-radius: 10px;
+    padding: 14px 18px; margin: 16px 0;
+  }
+  .intro-card .steps ol {
+    margin: 0; padding-left: 18px; font-size: 13px;
+    color: var(--text); line-height: 1.8;
+  }
+  .intro-card .steps b { color: var(--text); font-weight: 600; }
+  .intro-card .start-btn {
+    background: var(--accent); color: white; border: none;
+    padding: 10px 24px; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    margin-top: 8px;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-mute); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .pref-pane { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="chat-pane">
+    <div class="chat-header">
+      <div>
+        <h1>취향 누적 AI <span class="demo-badge">DEMO</span></h1>
+        <div class="sub">텍스트를 드래그해서 별점과 피드백을 남겨보세요</div>
+      </div>
+      <div class="right">
+        <button class="header-btn" id="helpBtn">ⓘ 사용법</button>
+        <button class="header-btn danger" id="resetBtn">초기화</button>
+      </div>
+    </div>
+
+    <div class="chat-scroll" id="chatScroll"></div>
+
+    <div class="composer">
+      <div class="quick-actions" id="quickActions">
+        <button data-prompt="빈티지 의류 브랜드의 인스타그램 광고 카피 5개 써줘">광고 카피 5개</button>
+        <button data-prompt="신상품 입고 알림 카피 다시 써줘">신상품 카피</button>
+        <button data-prompt="가을 시즌 콜렉션 카피 부탁해">가을 콜렉션</button>
+        <button data-prompt="다른 톤으로 다시 써줘">다시 써줘</button>
+      </div>
+      <div class="composer-inner">
+        <textarea id="composer" placeholder="요청을 입력하세요…" rows="1"></textarea>
+        <button id="sendBtn">전송</button>
+      </div>
+      <div class="hint">💡 데모 모드: 응답은 빈티지 의류 카피로 고정되어 있어요. 누적된 취향은 다음 답변 구성에 실제로 반영됩니다.</div>
+    </div>
+  </div>
+
+  <aside class="pref-pane">
+    <div class="pref-header">
+      <h2>누적된 취향 벡터</h2>
+      <p>드래그·별점으로 저장된 방향성 데이터</p>
+    </div>
+    <div class="pref-tabs">
+      <div class="pref-tab active" data-tab="all">전체 <span class="count" id="cnt-all">0</span></div>
+      <div class="pref-tab" data-tab="like">선호 <span class="count" id="cnt-like">0</span></div>
+      <div class="pref-tab" data-tab="dislike">비선호 <span class="count" id="cnt-dislike">0</span></div>
+    </div>
+    <div class="pref-list" id="prefList">
+      <div class="pref-empty">
+        <div class="emoji">📍</div>
+        아직 누적된 취향이 없어요.<br>
+        답변에서 마음에 드는(또는 안 드는) 문구를 드래그해보세요.
+      </div>
+    </div>
+    <div class="pref-summary">
+      <h3>다음 답변에 반영될 방향성</h3>
+      <div id="prefTags"><div class="empty">선호 데이터가 쌓이면 여기 표시돼요</div></div>
+    </div>
+  </aside>
+</div>
+
+<!-- Intro overlay -->
+<div class="intro-overlay" id="introOverlay">
+  <div class="intro-card">
+    <span class="badge">DEMO</span>
+    <h2>취향이 누적되는 AI</h2>
+    <p>AI가 여러 방향의 답변을 주면, 우리는 그중 일부만 채택하지만 그 선택이 시스템에 학습되지 않는다. 이 데모는 "선택과 방향성 피드백이 다음 대화의 맥락으로 누적되는" 새로운 채팅 UX를 보여줍니다.</p>
+    <div class="steps">
+      <ol>
+        <li>AI 답변에서 마음에 든 표현을 <b>드래그</b>해 별점·짧은 피드백을 남깁니다.</li>
+        <li>오른쪽 패널에 <b>취향 벡터</b>가 누적되고, ↑선호 / ↓제외 태그가 자동 정리돼요.</li>
+        <li>다시 요청하면 누적된 방향성에 따라 <b>답변이 재구성</b>됩니다.</li>
+      </ol>
+    </div>
+    <button class="start-btn" id="startBtn">시작하기 →</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Direction labels
+   ============================================================ */
+const DIRECTION_LABEL = {
+  poetic: "시적/감성 표현",
+  direct_cta: "직설적 CTA",
+  philosophy: "브랜드 철학",
+  trendy_meme: "밈/트렌디 톤",
+  lifestyle: "차분한 라이프스타일"
+};
+
+const DIRECTION_LETTER = {
+  poetic: "시적/감성",
+  direct_cta: "직설적 CTA",
+  philosophy: "브랜드 철학",
+  trendy_meme: "트렌디/밈",
+  lifestyle: "라이프스타일"
+};
+
+/* ============================================================
+   Rich response pool — multiple variations per direction
+   so re-asking returns *different* copies in same direction
+   ============================================================ */
+const COPY_POOL = {
+  poetic: [
+    "낡았지만 오래 입고 싶은 옷. 시간이 천천히 스며든 자리에서, 당신의 여름 끝자락을 함께 걸어요.",
+    "옷장 안에 가을이 도착했습니다. 빛바랜 색의 결, 손끝에 닿는 부드러움. 한 벌의 계절이 새로 걸렸어요.",
+    "여름 끝자락의 색을 입으세요. 바람이 결을 바꾸기 시작한 9월, 가장 먼저 가을이 닿는 자리.",
+    "오랜 결을 가진 옷에는 시간이 묻어 있어요. 누군가가 먼저 입어 부드러워진 자리에, 당신의 계절이 시작됩니다.",
+    "한 벌의 옷이 한 시절을 기억해요. 그래서 우리는 오래된 옷을 사랑합니다."
+  ],
+  direct_cta: [
+    "지금이 가장 쌉니다. 단 48시간, 빈티지 셀렉트 전 품목 30% OFF. 놓치면 다음 시즌에 봐요.",
+    "신상 입고 완료. 사이즈는 한정, 재입고는 없습니다. 지금 바로 확인하세요.",
+    "가을 콜렉션 오픈. 전 품목 무료 배송, 첫 구매 15% 할인. 오늘부터 5일간.",
+    "오늘 자정까지. 회원 한정 20% 추가 할인 코드 'FALL'. 장바구니에 담아둔 그 옷, 지금 결제하세요.",
+    "재고 5장 미만. 좋아하셨던 그 자켓, 마지막 한 번의 기회입니다."
+  ],
+  philosophy: [
+    "우리는 옷을 만들지 않습니다. 누군가의 10년을 다시 꺼내 입을 뿐. 빈티지는 시간의 큐레이션입니다.",
+    "이번 입고분은 1980년대 일본 워크웨어. 오래 입을 한 벌을 찾는 분께만 권합니다.",
+    "가을은 옷을 다시 꺼내는 계절. 우리는 새 것이 아닌, 오래 갈 것을 만듭니다.",
+    "패션은 빠르게 사라지지만, 좋은 옷은 남습니다. 우리는 남는 쪽을 고릅니다.",
+    "옷을 고른다는 건 어떤 시간을 입을지를 고르는 일. 우리는 신중하게 셀렉트합니다."
+  ],
+  trendy_meme: [
+    "할머니 옷장 털기 미션 ON. 요즘 핫한 그 빈티지, 사실 우리 매대에 다 있음. 빨리 와요 진짜 ㅠㅠ",
+    "또 신상 떴어요 또요!! 이번엔 진짜 못참음. 인스타에서 봤다는 그 핏 다 들어왔어요.",
+    "가을맞이 옷장 리셋 가즈아 🍂 요즘 인스타에 도배되는 그 코어룩 다 풀었음.",
+    "이번 입고 보고 진짜 입 틀막. 빈티지 좋아하면 지금 안 들어오면 후회각.",
+    "옷장 비울 시간 ㅎㅎ 이번 컬렉션 보면 다 정리하고 싶어질걸요?"
+  ],
+  lifestyle: [
+    "월요일 아침의 린넨 셔츠. 일요일 오후의 데님 자켓. 일상의 결을 닮은 옷을 만듭니다.",
+    "가을의 옷이 도착했습니다. 평일의 가벼운 산책, 주말의 카페에 어울리는 옷들이에요.",
+    "아침 공기가 달라지는 계절. 린넨 위에 한 겹을 더하는 옷, 가을의 첫 옷장에.",
+    "출근길의 코듀로이 자켓, 퇴근길의 캐시미어 카디건. 하루의 결을 따라가는 옷.",
+    "주말 아침의 면 셔츠 한 장. 좋아하는 잔에 커피를 따르듯, 옷을 입어요."
+  ]
+};
+
+const INTRO_VARIATIONS = [
+  "다섯 방향으로 카피를 준비했어요. 마음에 드는 표현을 드래그해 평가해보세요.",
+  "각기 다른 톤으로 5개를 적어봤어요.",
+  "방향성을 다르게 잡아 카피 5개를 정리했어요.",
+  "5가지 결로 시도해본 카피입니다.",
+  "이전 평가를 반영해 다섯 방향으로 다시 써봤어요."
+];
+
+const ALL_DIRECTIONS = ["poetic", "direct_cta", "philosophy", "trendy_meme", "lifestyle"];
+
+/* ============================================================
+   State
+   ============================================================ */
+const state = {
+  messages: [],
+  preferences: [],
+  activeTab: 'all',
+  loading: false,
+  poolCursor: {}  // direction -> next index
+};
+ALL_DIRECTIONS.forEach(d => state.poolCursor[d] = 0);
+
+function nextFromPool(direction) {
+  const pool = COPY_POOL[direction];
+  const i = state.poolCursor[direction] % pool.length;
+  state.poolCursor[direction] = (i + 1) % pool.length;
+  return pool[i];
+}
+
+/* ============================================================
+   Preference → response shaping logic
+   ============================================================ */
+function computeDirectionScores() {
+  const map = {};
+  state.preferences.forEach(p => {
+    const signed = p.stars - 3;
+    if (!map[p.direction]) map[p.direction] = { sum: 0, count: 0 };
+    map[p.direction].sum += signed;
+    map[p.direction].count += 1;
+  });
+  return Object.entries(map).map(([direction, v]) => ({
+    direction, avg: v.sum / v.count, count: v.count
+  }));
+}
+
+function generateResponse() {
+  const scores = computeDirectionScores();
+  const scoreMap = {};
+  scores.forEach(s => scoreMap[s.direction] = s.avg);
+
+  // Sort directions: strongly liked first, neutral, strongly disliked excluded
+  const ranked = ALL_DIRECTIONS
+    .map(d => ({ direction: d, score: scoreMap[d] ?? 0 }))
+    .filter(d => d.score > -1.5)
+    .sort((a, b) => b.score - a.score);
+
+  // Always produce 5 items. If some directions excluded, duplicate top-ranked ones with different variations.
+  const selected = [];
+  let i = 0;
+  while (selected.length < 5 && ranked.length > 0) {
+    const dir = ranked[i % ranked.length].direction;
+    selected.push(dir);
+    i++;
+  }
+  while (selected.length < 5) selected.push("lifestyle"); // safety fallback
+
+  const items = selected.map((dir, idx) => ({
+    label: `${String.fromCharCode(65 + idx)} · ${DIRECTION_LETTER[dir]}`,
+    direction: dir,
+    body: nextFromPool(dir)
+  }));
+
+  const tags = [];
+  scores.forEach(s => {
+    if (s.avg >= 1) tags.push({ direction: s.direction, kind: 'up' });
+    else if (s.avg <= -1) tags.push({ direction: s.direction, kind: 'down' });
+  });
+
+  const intro = INTRO_VARIATIONS[Math.floor(Math.random() * INTRO_VARIATIONS.length)];
+
+  return { intro, items, appliedTags: tags };
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+const chatScroll = document.getElementById('chatScroll');
+const prefList = document.getElementById('prefList');
+const prefTags = document.getElementById('prefTags');
+
+function escapeHTML(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderBodyWithHighlights(body, copyId) {
+  let html = escapeHTML(body);
+  const matching = state.preferences.filter(p => p.copyId === copyId);
+  matching.sort((a, b) => b.snippet.length - a.snippet.length);
+  matching.forEach(p => {
+    const safe = escapeHTML(p.snippet);
+    const cls = p.stars >= 4 ? 'hl-like' : (p.stars <= 2 ? 'hl-dislike' : '');
+    if (!cls) return;
+    const idx = html.indexOf(safe);
+    if (idx >= 0) {
+      html = html.slice(0, idx)
+        + `<span class="${cls}" title="${p.stars}점 · ${escapeHTML(p.feedback || '')}">${safe}</span>`
+        + html.slice(idx + safe.length);
+    }
+  });
+  return html;
+}
+
+function renderChat() {
+  chatScroll.innerHTML = '';
+  state.messages.forEach((m, mi) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + m.role;
+
+    if (m.role === 'user') {
+      wrap.innerHTML = `<div class="bubble">${escapeHTML(m.content)}</div>`;
+    } else if (m.role === 'loading') {
+      wrap.className = 'msg ai';
+      wrap.innerHTML = `<div class="loading-msg"><div class="spinner"></div> 답변을 생성 중…</div>`;
+    } else {
+      let inner = `<div class="meta"><span class="dot"></span> AI · 5개 방향</div>`;
+      if (m.appliedTags && m.appliedTags.length > 0) {
+        const tagText = m.appliedTags.map(t => {
+          const arrow = t.kind === 'up' ? '↑' : '↓';
+          return `${DIRECTION_LABEL[t.direction] || t.direction} ${arrow}`;
+        }).join(' · ');
+        inner += `<div class="applied-banner">
+          <span class="icon">✦</span>
+          <div class="content">
+            <strong>이전 취향이 반영됐어요</strong>
+            <div class="applied-list">${tagText}</div>
+          </div>
+        </div>`;
+      }
+      if (m.intro) {
+        inner += `<div style="margin-bottom: 12px; color: var(--text-sub); font-size: 13px;">${escapeHTML(m.intro)}</div>`;
+      }
+      m.items.forEach((it, idx) => {
+        const copyId = `${mi}-${idx}`;
+        inner += `
+          <div class="copy-item">
+            <div class="label">${escapeHTML(it.label)}</div>
+            <div class="body selectable" data-copy-id="${copyId}" data-direction="${it.direction}">${renderBodyWithHighlights(it.body, copyId)}</div>
+          </div>
+        `;
+      });
+      wrap.innerHTML = `<div class="bubble">${inner}</div>`;
+    }
+    chatScroll.appendChild(wrap);
+  });
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+}
+
+function renderPrefs() {
+  const filtered = state.preferences.filter(p => {
+    if (state.activeTab === 'all') return true;
+    if (state.activeTab === 'like') return p.stars >= 4;
+    if (state.activeTab === 'dislike') return p.stars <= 2;
+    return true;
+  });
+
+  document.getElementById('cnt-all').textContent = state.preferences.length;
+  document.getElementById('cnt-like').textContent = state.preferences.filter(p => p.stars >= 4).length;
+  document.getElementById('cnt-dislike').textContent = state.preferences.filter(p => p.stars <= 2).length;
+
+  if (filtered.length === 0) {
+    prefList.innerHTML = `
+      <div class="pref-empty">
+        <div class="emoji">📍</div>
+        아직 누적된 취향이 없어요.<br>
+        답변에서 마음에 드는(또는 안 드는) 문구를 드래그해보세요.
+      </div>`;
+  } else {
+    prefList.innerHTML = filtered.slice().reverse().map(p => {
+      const kind = p.stars >= 4 ? 'like' : (p.stars <= 2 ? 'dislike' : 'neutral');
+      const starsStr = '★'.repeat(p.stars) + '☆'.repeat(5 - p.stars);
+      return `
+        <div class="pref-card ${kind === 'neutral' ? '' : kind}">
+          <button class="remove" data-id="${p.id}">삭제</button>
+          <div class="snippet">"${escapeHTML(p.snippet)}"</div>
+          <div class="stars-row">
+            <span class="stars ${kind}">${starsStr}</span>
+            <span>${p.stars}점</span>
+          </div>
+          ${p.feedback ? `<div class="feedback">${escapeHTML(p.feedback)}</div>` : ''}
+          <div class="ctx">방향: ${DIRECTION_LABEL[p.direction] || p.direction}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const scores = computeDirectionScores();
+  const ups = scores.filter(s => s.avg >= 1);
+  const downs = scores.filter(s => s.avg <= -1);
+  if (ups.length === 0 && downs.length === 0) {
+    prefTags.innerHTML = `<div class="empty">선호 데이터가 쌓이면 여기 표시돼요</div>`;
+  } else {
+    let html = '';
+    ups.forEach(u => { html += `<span class="tag up">↑ ${DIRECTION_LABEL[u.direction] || u.direction}</span>`; });
+    downs.forEach(d => { html += `<span class="tag down">↓ ${DIRECTION_LABEL[d.direction] || d.direction} 제외</span>`; });
+    prefTags.innerHTML = html;
+  }
+}
+
+function render() { renderChat(); renderPrefs(); }
+
+/* ============================================================
+   Send / Receive (simulated)
+   ============================================================ */
+async function sendMessage(text) {
+  if (!text.trim()) return;
+  if (state.loading) return;
+
+  state.messages.push({ role: 'user', content: text });
+  state.messages.push({ role: 'loading' });
+  state.loading = true;
+  document.getElementById('sendBtn').disabled = true;
+  render();
+
+  // simulate latency
+  await new Promise(r => setTimeout(r, 700 + Math.random() * 500));
+
+  const result = generateResponse();
+  state.messages = state.messages.filter(m => m.role !== 'loading');
+  state.messages.push({
+    role: 'ai',
+    intro: result.intro,
+    items: result.items,
+    appliedTags: result.appliedTags
+  });
+
+  state.loading = false;
+  document.getElementById('sendBtn').disabled = false;
+  render();
+}
+
+document.getElementById('sendBtn').addEventListener('click', () => {
+  const ta = document.getElementById('composer');
+  const v = ta.value; ta.value = '';
+  sendMessage(v);
+});
+document.getElementById('composer').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById('sendBtn').click();
+  }
+});
+document.querySelectorAll('.quick-actions button').forEach(btn => {
+  btn.addEventListener('click', () => { sendMessage(btn.dataset.prompt); });
+});
+
+/* ============================================================
+   Tabs / pref removal / reset / help
+   ============================================================ */
+document.querySelectorAll('.pref-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.pref-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.activeTab = tab.dataset.tab;
+    renderPrefs();
+  });
+});
+prefList.addEventListener('click', (e) => {
+  if (e.target.classList.contains('remove')) {
+    const id = e.target.dataset.id;
+    state.preferences = state.preferences.filter(p => p.id !== id);
+    render();
+  }
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (!confirm('대화와 누적된 취향을 모두 초기화할까요?')) return;
+  state.messages = []; state.preferences = [];
+  ALL_DIRECTIONS.forEach(d => state.poolCursor[d] = 0);
+  render();
+  sendMessage("빈티지 의류 브랜드의 인스타그램 광고 카피 5개 써줘");
+});
+document.getElementById('helpBtn').addEventListener('click', () => {
+  document.getElementById('introOverlay').style.display = 'flex';
+});
+document.getElementById('startBtn').addEventListener('click', () => {
+  document.getElementById('introOverlay').style.display = 'none';
+  if (state.messages.length === 0) {
+    sendMessage("빈티지 의류 브랜드의 인스타그램 광고 카피 5개 써줘");
+  }
+});
+
+/* ============================================================
+   Selection → feedback popup
+   ============================================================ */
+let activePopup = null;
+document.addEventListener('mouseup', (e) => {
+  if (activePopup && activePopup.contains(e.target)) return;
+  setTimeout(() => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) { closePopup(); return; }
+    const text = sel.toString().trim();
+    if (text.length < 2) { closePopup(); return; }
+
+    const anchor = sel.anchorNode;
+    const bodyEl = anchor && anchor.parentElement && anchor.parentElement.closest('.selectable');
+    const focusBody = sel.focusNode && sel.focusNode.parentElement && sel.focusNode.parentElement.closest('.selectable');
+    if (!bodyEl || bodyEl !== focusBody) { closePopup(); return; }
+
+    const copyId = bodyEl.dataset.copyId;
+    const direction = bodyEl.dataset.direction;
+    const range = sel.getRangeAt(0).getBoundingClientRect();
+    openPopup({
+      x: range.left + range.width / 2,
+      y: range.bottom + window.scrollY,
+      snippet: text, copyId, direction
+    });
+  }, 10);
+});
+
+function closePopup() {
+  if (activePopup) { activePopup.remove(); activePopup = null; }
+}
+
+function openPopup({ x, y, snippet, copyId, direction }) {
+  closePopup();
+  const pop = document.createElement('div');
+  pop.className = 'fb-pop';
+  pop.innerHTML = `
+    <div class="quoted">"${escapeHTML(snippet)}"</div>
+    <div class="label">방향성 평가</div>
+    <div class="stars-input" id="starsInput">
+      ${[1,2,3,4,5].map(n => `<span class="star" data-n="${n}">★</span>`).join('')}
+    </div>
+    <div class="label">왜 그렇게 느꼈나요? (선택)</div>
+    <textarea id="fbText" placeholder="예: 시적인데 과하지 않아서 좋음 / 광고 느낌이 너무 강함"></textarea>
+    <div class="actions">
+      <button class="cancel" id="fbCancel">취소</button>
+      <button class="save" id="fbSave" disabled>저장</button>
+    </div>
+  `;
+  pop.style.left = x + 'px';
+  pop.style.top = y + 'px';
+  document.body.appendChild(pop);
+  activePopup = pop;
+
+  let stars = 0;
+  const starsEl = pop.querySelectorAll('.star');
+  const saveBtn = pop.querySelector('#fbSave');
+
+  function paintStars(n) {
+    starsEl.forEach((s, i) => {
+      const val = i + 1;
+      s.classList.remove('active', 'like', 'dislike', 'neutral');
+      if (val <= n) {
+        s.classList.add('active');
+        if (n >= 4) s.classList.add('like');
+        else if (n <= 2) s.classList.add('dislike');
+        else s.classList.add('neutral');
+      }
+    });
+  }
+  starsEl.forEach((s, i) => {
+    const val = i + 1;
+    s.addEventListener('mouseenter', () => paintStars(val));
+    s.addEventListener('mouseleave', () => paintStars(stars));
+    s.addEventListener('click', () => {
+      stars = val; paintStars(stars); saveBtn.disabled = false;
+    });
+  });
+
+  pop.querySelector('#fbCancel').addEventListener('click', closePopup);
+  pop.querySelector('#fbSave').addEventListener('click', () => {
+    if (stars === 0) return;
+    const fb = pop.querySelector('#fbText').value.trim();
+    state.preferences.push({
+      id: Math.random().toString(36).slice(2),
+      snippet, copyId, direction,
+      stars, feedback: fb,
+      ts: Date.now()
+    });
+    closePopup();
+    window.getSelection().removeAllRanges();
+    render();
+  });
+}
+
+document.addEventListener('mousedown', (e) => {
+  if (activePopup && !activePopup.contains(e.target)) {
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) closePopup();
+    }, 50);
+  }
+});
+
+/* ============================================================
+   Init
+   ============================================================ */
+render();
+</script>
+</body>
+</html>
